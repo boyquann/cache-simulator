@@ -10,7 +10,7 @@ HDRS  := src/cache.h
 msim : src/main.c $(CORE) $(HDRS)
 	$(CC) $(STD) $(WARN) -O2 -DNDEBUG $(INC)  $(filter %.c,$^) -o $@
 
-test_cache : tests/test_cache.c$(CORE) $(HDRS)
+test_cache : tests/test_cache.c $(CORE) $(HDRS)
 	$(CC) $(STD) $(WARN) $(DEBUG) $(INC) $(filter %c,$^) -o $@
 
 test : test_cache
