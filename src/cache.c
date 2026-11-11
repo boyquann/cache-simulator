@@ -2,6 +2,9 @@
 
 #include "cache.h"
 
+#define NUM_SET_OVERFLOW 31
+#define BIT_LIMIT 64
+
 /* Pull `width` bits out of x, starting at bit `pos`:
    move the field to the bottom then cut away everything above it.
    This is safe as cache_init guarantees pos < 64 and width < 64. */
@@ -19,13 +22,13 @@ int cache_init(cache *c, cache_config cfg)
 		return -1;
 	}
 
-	/*  */
-	if (cfg.s > 31) {
+	/* keeps S * E below 2^64 */
+	if (cfg.s > NUM_SET_OVERFLOW) {
 		return -1;
 	}
 
 	/* the tag shift must stay below 64 */
-	if (cfg.s + cfg.b >= 64) {
+	if (cfg.s + cfg.b >= BIT_LIMIT) {
 		return -1;
 	}
 
@@ -34,7 +37,7 @@ int cache_init(cache *c, cache_config cfg)
 	c->clock = 0;
 	c->stats = (cache_stats){0};
 
-	c->lines = calloc(c->nums_sets * cfg.E,  sizeof(*c->lines));
+	c->lines = calloc(c->num_sets * cfg.E,  sizeof(*c->lines));
 	if (c->lines == NULL) {
 		return -1;
 	}
