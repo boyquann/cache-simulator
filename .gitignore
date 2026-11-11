@@ -1,0 +1,8 @@
+*.swp
+*.swo
+.git
+*.o
+*.a
+core.*
+core
+build/
