@@ -6,5 +6,10 @@
 core.*
 core
 build/
-test_cache
 msim
+test_cache
+
+*.lackey
+traces/
+
+*~
