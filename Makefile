@@ -11,7 +11,7 @@ msim : src/main.c $(CORE) $(HDRS)
 	$(CC) $(STD) $(WARN) -O2 -DNDEBUG $(INC)  $(filter %.c,$^) -o $@
 
 test_cache : tests/test_cache.c $(CORE) $(HDRS)
-	$(CC) $(STD) $(WARN) $(DEBUG) $(INC) $(filter %c,$^) -o $@
+	$(CC) $(STD) $(WARN) $(DEBUG) $(INC) $(filter %.c,$^) -o $@
 
 test : test_cache msim
 	./test_cache
@@ -20,7 +20,7 @@ test : test_cache msim
 	@echo "all tests passed"
 
 clean :
-	rm -rf msim test_cache
+	rm -f msim test_cache
 
 .PHONY : test clean
 
