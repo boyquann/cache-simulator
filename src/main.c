@@ -5,13 +5,14 @@
 #include <inttypes.h>
 #include <unistd.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "cache.h"
 #include "trace.h"
 
 static void usage(const char *prog)
 {
-	fprintf(stderr, "usage %s -s <set bits> -E <ways> -b <block bytes> -t <trace> [-v]\n", prog);
+	fprintf(stderr, "usage %s -s <set bits> -E <ways> -b <block bytes> -t <trace> [-w wb|wt] [-v]\n", prog);
 }
 
 /* Whole string must be a decimal number that fits in unsigned. */
@@ -36,13 +37,25 @@ int main(int argc, char **argv)
 	const char *path = NULL;
 	bool have_s = false, have_E= false, have_b = false,  verbose = false;
 	int opt;
-	while ((opt = getopt(argc, argv, "s:E:b:t:v")) != -1) {
+	while ((opt = getopt(argc, argv, "s:E:b:t:w:v")) != -1) {
 		switch(opt) {
 			case 's': have_s = parse_uint(optarg, &cfg.s); break;
 			case 'E': have_E = parse_uint(optarg, &cfg.E); break;
 			case 'b': have_b = parse_uint(optarg, &cfg.b); break;
 			case 't': path = optarg; break;
 			case 'v': verbose = true; break;
+			case 'w':
+				  if (strcmp(optarg, "wb") == 0) {
+					  cfg.write = POLICY_WB_WA;
+				  }
+				  else if (strcmp(optarg, "wt") == 0) {
+					  cfg.write = POLICY_WT_NWA;
+				  }
+				  else {
+					  usage(argv[0]);
+					  return 1;
+				  }
+				  break;
 			default: usage(argv[0]); return 1;
 		}
 	}
@@ -75,11 +88,20 @@ int main(int argc, char **argv)
 
 		uint64_t first = rec.addr >> cfg.b;
 		uint64_t last = (rec.addr + rec.size - 1) >> cfg.b;
+		uint64_t end = rec.addr + rec.size; /* one past the last byte */
 		int passes = (rec.operation == OP_MODIFY) ? 2 : 1;
 
 		for (int p = 0; p < passes; p++) {
+			/* L = load, S = store, M = load on pass 0 then store on pass 1 */
+			access_type type = (rec.operation == OP_STORE || (rec.operation == OP_MODIFY && p == 1))? ACCESS_STORE : ACCESS_LOAD;
 			for (uint64_t line = first; line <= last; line++) {
-				access_result r = cache_access(&c, line << cfg.b);
+				/* How many of this access's bytes fall inside this line? */
+                		uint64_t line_start = line << cfg.b;
+               			uint64_t line_end   = line_start + (1ULL << cfg.b);   /* one past the line */
+                		uint64_t lo = rec.addr > line_start ? rec.addr : line_start;
+                		uint64_t hi = end < line_end ? end : line_end;
+
+				access_result r = cache_access(&c, line_start, type, hi - lo);
 				line_refs++;
 				if (verbose) {
 					printf("%c %" PRIx64 ",%"PRIu64 " %s\n",
@@ -95,26 +117,13 @@ int main(int argc, char **argv)
 		fclose(f);
 		return 2;
 	}
+
 	fclose(f);
 
-	 printf("accesses=%" PRIu64 " line_refs=%" PRIu64 " hits=%" PRIu64 " misses=%" PRIu64 " evictions=%" PRIu64 "\n",
-			 accesses, line_refs, c.stats.hits, c.stats.misses, c.stats.evictions);
+	printf("accesses=%" PRIu64 " line_refs=%" PRIu64 " hits=%" PRIu64 " misses=%" PRIu64 " evictions=%" PRIu64 " writebacks=%" PRIu64 " bytes_written=%" PRIu64
+           " dirty_at_end=%" PRIu64 "\n",
+           accesses, line_refs, c.stats.hits, c.stats.misses, c.stats.evictions, c.stats.writebacks, c.stats.bytes_written, cache_dirty_lines(&c));
 
-	 cache_free(&c);
-	 return 0;
+	cache_free(&c);
+	return 0;
 }
-
-
-
-	
-
-
-
-
-
-
-
-
-
-
-
